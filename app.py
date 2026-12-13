@@ -148,13 +148,12 @@ def generate_image():
     data = request.json
     prompt = data.get("prompt", "")
     try:
-        # Using Hugging Face free Inference API (Stable Diffusion)
-        API_URL = "https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0"
-        headers = {"Authorization": f"Bearer {os.environ.get('HF_TOKEN', '')}"}
-        response = requests.post(API_URL, headers=headers, json={"inputs": prompt}, timeout=60)
+        # Using Pollinations (more reliable free service)
+        url = f"https://image.pollinations.ai/prompt/{requests.utils.quote(prompt)}?width=768&height=768&nologo=true"
+        response = requests.get(url, timeout=60)
         
         if response.status_code != 200:
-            return jsonify({"error": f"Model error: {response.text[:200]}"})
+            return jsonify({"error": "Image generation failed. Try again."})
         
         img = Image.open(io.BytesIO(response.content))
         buffered = io.BytesIO()
@@ -163,37 +162,3 @@ def generate_image():
         return jsonify({"image": img_str})
     except Exception as e:
         return jsonify({"error": str(e)})
-
-@app.route("/filter", methods=["POST"])
-def apply_filter():
-    data = request.json
-    img_data = base64.b64decode(data["image"])
-    img = Image.open(io.BytesIO(img_data))
-    f = data.get("filter")
-
-    if f == "brighten":
-        img = ImageEnhance.Brightness(img).enhance(1.4)
-    elif f == "contrast":
-        img = ImageEnhance.Contrast(img).enhance(1.5)
-    elif f == "bw":
-        img = ImageOps.grayscale(img).convert("RGB")
-    elif f == "sepia":
-        img = ImageOps.colorize(ImageOps.grayscale(img), "#704214", "#C0A080")
-    elif f == "blur":
-        img = img.filter(ImageFilter.GaussianBlur(radius=2))
-
-    buffered = io.BytesIO()
-    img.save(buffered, format="PNG")
-    img_str = base64.b64encode(buffered.getvalue()).decode()
-    return jsonify({"image": img_str})
-
-@app.route("/generate-video", methods=["POST"])
-def generate_video():
-    # Free video generation is very limited.
-    # For now we return a friendly message.
-    return jsonify({
-        "error": "Free video generation needs a paid GPU. Image generation works. Video can be added later with better hosting."
-    })
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
